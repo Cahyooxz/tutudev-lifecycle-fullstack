@@ -1,0 +1,323 @@
+export type ThemeId = "oren-pixel" | "calico-cream" | "matcha-cat" | "midnight-cyber";
+
+export interface ProcessMemoryInfo {
+  pid: number;
+  name: string;
+  memory_mb: number;
+  cpu_percent: number;
+  category: string;
+}
+
+export interface SystemSnapshot {
+  os_name: string;
+  host_name: string;
+  total_ram_mb: number;
+  used_ram_mb: number;
+  available_ram_mb: number;
+  ram_usage_percent: number;
+  total_swap_mb: number;
+  used_swap_mb: number;
+  cpu_usage_percent: number;
+  wsl_available: boolean;
+  top_processes: ProcessMemoryInfo[];
+  heavy_dev_ram_mb: number;
+}
+
+export interface ServiceDefinition {
+  id: string;
+  name: string;
+  category: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  port?: number;
+  auto_sleep_minutes?: number;
+  notes: string;
+}
+
+export interface ServiceRuntimeStatus {
+  id: string;
+  running: boolean;
+  pid?: number;
+  memory_mb: number;
+  uptime_seconds: number;
+  idle_seconds: number;
+  last_exit?: string;
+  log_count: number;
+}
+
+export interface LogLine {
+  timestamp: string;
+  stream: string;
+  line: string;
+}
+
+export interface ProfileDefinition {
+  id: string;
+  name: string;
+  description: string;
+  service_ids: string[];
+}
+
+export interface ProjectItem {
+  id: string;
+  name: string;
+  path: string;
+  stacks: string[];
+  php_hint?: string;
+  required_services: string[];
+  vscode_profile: string;
+  local_url?: string;
+}
+
+export interface PhpInstallation {
+  version: string;
+  label: string;
+  path: string;
+  ini_path?: string;
+  active: boolean;
+}
+
+export interface PhpExtensionToggle {
+  name: string;
+  enabled: boolean;
+  description: string;
+}
+
+export interface SshHost {
+  id: string;
+  label: string;
+  group: string;
+  host: string;
+  port: number;
+  username: string;
+  key_path?: string;
+  tags: string[];
+  notes: string;
+}
+
+export interface SshSnippet {
+  id: string;
+  name: string;
+  command: string;
+  category: string;
+}
+
+export interface DbConnectionConfig {
+  id: string;
+  name: string;
+  driver: "sqlite" | "postgres" | "mysql";
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  file_path?: string;
+}
+
+export interface QueryResult {
+  columns: string[];
+  rows: string[][];
+  affected_rows: number;
+  truncated: boolean;
+  elapsed_ms: number;
+}
+
+export interface DockerContainerInfo {
+  id: string;
+  name: string;
+  image: string;
+  status: string;
+  state: string;
+  ports: string;
+}
+
+export interface VsCodeExtension {
+  id: string;
+  recommended_profiles: string[];
+  heavy_lsp: boolean;
+}
+
+export interface VsCodeProfilePreset {
+  id: string;
+  name: string;
+  description: string;
+  extensions: string[];
+  estimated_ram_saved_mb: number;
+}
+
+export interface OptimizerSettings {
+  wsl_memory_gb: number;
+  wsl_processors: number;
+  wsl_swap_gb: number;
+  mysql_buffer_pool_mb: number;
+  postgres_shared_buffers_mb: number;
+  auto_sleep_enabled: boolean;
+  total_system_ram_gb: number;
+}
+
+export interface AppConfig {
+  theme: ThemeId;
+  projects_root: string;
+  php_base_dir: string;
+  active_php_version?: string;
+  services: ServiceDefinition[];
+  profiles: ProfileDefinition[];
+  active_profile?: string;
+  projects: ProjectItem[];
+  ssh_hosts: SshHost[];
+  ssh_snippets: SshSnippet[];
+  db_connections: DbConnectionConfig[];
+  optimizer: OptimizerSettings;
+}
+
+export const isTauriRuntime = (): boolean =>
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+async function callTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, args);
+}
+
+// Browser preview fallback data so UI is 100% interactive outside WebView2 too
+export const DEMO_SNAPSHOT: SystemSnapshot = {
+  os_name: "Windows 11 Pro (Preview Mode)",
+  host_name: "TUTU-WORKSTATION",
+  total_ram_mb: 16384,
+  used_ram_mb: 6880,
+  available_ram_mb: 9504,
+  ram_usage_percent: 42.0,
+  total_swap_mb: 4096,
+  used_swap_mb: 512,
+  cpu_usage_percent: 14.2,
+  wsl_available: true,
+  heavy_dev_ram_mb: 3920,
+  top_processes: [
+    { pid: 18422, name: "vmmemWSL (Docker)", memory_mb: 2410, cpu_percent: 4.2, category: "Container / WSL" },
+    { pid: 19280, name: "Code.exe (VS Code)", memory_mb: 1680, cpu_percent: 2.1, category: "Editor / LSP" },
+    { pid: 12044, name: "postgres.exe", memory_mb: 540, cpu_percent: 0.8, category: "Database" },
+    { pid: 11893, name: "mysqld.exe", memory_mb: 390, cpu_percent: 1.1, category: "Database" },
+    { pid: 9402, name: "node.exe (Vite)", memory_mb: 215, cpu_percent: 0.6, category: "Runtime / Web" },
+  ],
+};
+
+export const DEMO_CONFIG: AppConfig = {
+  theme: "oren-pixel",
+  projects_root: "C:\\laragon\\www",
+  php_base_dir: "C:\\laragon\\bin\\php",
+  active_php_version: "8.3.14",
+  active_profile: "laravel-pg",
+  services: [
+    { id: "laravel-api", name: "Laravel Artisan Serve", category: "runtime", command: "php", args: ["artisan", "serve"], cwd: ".", port: 8000, auto_sleep_minutes: 25, notes: "Backend PHP/Laravel" },
+    { id: "vite-frontend", name: "Vite / React TS Dev", category: "frontend", command: "npm", args: ["run", "dev"], cwd: ".", port: 5173, auto_sleep_minutes: 20, notes: "Frontend React + TS" },
+    { id: "go-backend", name: "Go API Server", category: "runtime", command: "go", args: ["run", "."], cwd: ".", port: 8080, auto_sleep_minutes: 25, notes: "Go REST API" },
+    { id: "postgres-local", name: "PostgreSQL (Local)", category: "database", command: "pg_ctl", args: ["start"], cwd: "C:\\laragon\\bin\\postgresql", port: 5432, auto_sleep_minutes: 45, notes: "Primary DB" },
+    { id: "mysql-laragon", name: "MySQL (Laragon)", category: "database", command: "mysqld", args: ["--defaults-file=my.ini"], cwd: "C:\\laragon\\bin\\mysql", port: 3306, auto_sleep_minutes: 45, notes: "Buffer pool 64MB" },
+    { id: "redis-local", name: "Redis Cache", category: "database", command: "redis-server", args: ["--maxmemory", "64mb"], cwd: ".", port: 6379, auto_sleep_minutes: 45, notes: "Max 64MB" },
+  ],
+  profiles: [
+    { id: "minimal", name: "Minimal (Tutu Tidur)", description: "Matikan semua runtime & DB.", service_ids: [] },
+    { id: "laravel-pg", name: "Laravel + Postgres", description: "Artisan + PostgreSQL + Vite.", service_ids: ["laravel-api", "postgres-local", "vite-frontend"] },
+    { id: "laravel-mysql", name: "Laravel + MySQL", description: "Artisan + MySQL + Vite.", service_ids: ["laravel-api", "mysql-laragon", "vite-frontend"] },
+    { id: "go-react", name: "Go + React TS", description: "Go API + Vite tanpa Laragon.", service_ids: ["go-backend", "vite-frontend"] },
+  ],
+  projects: [
+    { id: "ecommerce-laravel", name: "ecommerce-laravel", path: "C:\\laragon\\www\\ecommerce-laravel", stacks: ["laravel", "react_ts"], php_hint: "8.3", required_services: ["laravel-api", "postgres-local", "vite-frontend"], vscode_profile: "Tutu-Laravel", local_url: "http://localhost:8000" },
+    { id: "dashboard-go", name: "dashboard-go", path: "D:\\Projects\\dashboard-go", stacks: ["go_api", "react_ts"], required_services: ["go-backend", "vite-frontend"], vscode_profile: "Tutu-GoReact", local_url: "http://localhost:8080" },
+    { id: "kasir-mysql", name: "kasir-mysql", path: "C:\\laragon\\www\\kasir-mysql", stacks: ["laravel"], php_hint: "8.1", required_services: ["laravel-api", "mysql-laragon"], vscode_profile: "Tutu-Laravel", local_url: "http://localhost:8000" },
+  ],
+  ssh_hosts: [
+    { id: "prod-api", label: "prod-api", group: "Production", host: "10.0.1.42", port: 22, username: "deploy", key_path: "~/.ssh/id_ed25519", tags: ["laravel", "nginx"], notes: "Main API" },
+    { id: "staging-db", label: "staging-db", group: "Staging", host: "10.0.2.18", port: 22, username: "ubuntu", key_path: "~/.ssh/staging.pem", tags: ["postgres", "docker"], notes: "Staging DB" },
+    { id: "vps-sg", label: "vps-sg", group: "Cloud", host: "128.199.10.5", port: 22, username: "root", key_path: "~/.ssh/id_ed25519", tags: ["go", "redis"], notes: "Singapore Node" },
+  ],
+  ssh_snippets: [
+    { id: "s1", name: "restart-nginx", command: "sudo systemctl restart nginx", category: "Web" },
+    { id: "s2", name: "tail-logs", command: "tail -n 40 storage/logs/laravel.log", category: "Laravel" },
+    { id: "s3", name: "docker-ps", command: "docker ps --format 'table {{.Names}}\\t{{.Status}}'", category: "Docker" },
+    { id: "s4", name: "free-ram", command: "free -h && df -h /", category: "System" },
+  ],
+  db_connections: [
+    { id: "local-pg", name: "Local PostgreSQL", driver: "postgres", host: "127.0.0.1", port: 5432, database: "ecommerce_dev", username: "postgres" },
+    { id: "local-mysql", name: "Laragon MySQL", driver: "mysql", host: "127.0.0.1", port: 3306, database: "kasir_db", username: "root" },
+    { id: "local-sqlite", name: "Tutu Local SQLite", driver: "sqlite", host: "", port: 0, database: "database.sqlite", username: "", file_path: "./database/database.sqlite" },
+  ],
+  optimizer: {
+    wsl_memory_gb: 2,
+    wsl_processors: 2,
+    wsl_swap_gb: 1,
+    mysql_buffer_pool_mb: 64,
+    postgres_shared_buffers_mb: 128,
+    auto_sleep_enabled: true,
+    total_system_ram_gb: 16,
+  },
+};
+
+export const tutudevApi = {
+  getSnapshot: async (): Promise<SystemSnapshot> =>
+    isTauriRuntime() ? callTauri("get_system_snapshot", { topN: 8 }) : DEMO_SNAPSHOT,
+  getConfig: async (): Promise<AppConfig> =>
+    isTauriRuntime() ? callTauri("get_config") : DEMO_CONFIG,
+  saveConfig: async (config: AppConfig): Promise<AppConfig> =>
+    isTauriRuntime() ? callTauri("save_app_config", { config }) : config,
+  getServiceStatuses: async (): Promise<ServiceRuntimeStatus[]> =>
+    isTauriRuntime() ? callTauri("get_service_statuses") : [],
+  startService: async (serviceId: string): Promise<ServiceRuntimeStatus> =>
+    isTauriRuntime()
+      ? callTauri("start_service", { serviceId })
+      : { id: serviceId, running: true, pid: 4042, memory_mb: 48.2, uptime_seconds: 1, idle_seconds: 0, log_count: 1 },
+  stopService: async (serviceId: string): Promise<ServiceRuntimeStatus> =>
+    isTauriRuntime()
+      ? callTauri("stop_service", { serviceId })
+      : { id: serviceId, running: false, memory_mb: 0, uptime_seconds: 0, idle_seconds: 0, log_count: 0 },
+  applyProfile: async (profileId: string): Promise<string[]> =>
+    isTauriRuntime() ? callTauri("apply_profile", { profileId }) : [],
+  scanProjects: async (rootDir: string): Promise<ProjectItem[]> =>
+    isTauriRuntime() ? callTauri("scan_projects", { rootDir }) : DEMO_CONFIG.projects,
+  runProjectStack: async (projectId: string) =>
+    isTauriRuntime() ? callTauri("run_project_stack", { projectId }) : { project_id: projectId, started_services: [], stopped_idle_services: [], errors: [] },
+  openVscode: async (projectPath: string, profileName: string): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("open_vscode_with_profile", { projectPath, profileName })
+      : `code --profile "${profileName}" "${projectPath}"`,
+  listPhpVersions: async (): Promise<PhpInstallation[]> =>
+    isTauriRuntime()
+      ? callTauri("list_php_versions")
+      : [
+          { version: "8.3.14", label: "PHP 8.3.14", path: "C:\\laragon\\bin\\php\\php-8.3.14", ini_path: "C:\\laragon\\bin\\php\\php-8.3.14\\php.ini", active: true },
+          { version: "8.2.24", label: "PHP 8.2.24", path: "C:\\laragon\\bin\\php\\php-8.2.24", ini_path: "C:\\laragon\\bin\\php\\php-8.2.24\\php.ini", active: false },
+          { version: "8.1.30", label: "PHP 8.1.30", path: "C:\\laragon\\bin\\php\\php-8.1.30", ini_path: "C:\\laragon\\bin\\php\\php-8.1.30\\php.ini", active: false },
+        ],
+  switchPhpVersion: async (version: string): Promise<PhpInstallation[]> =>
+    isTauriRuntime() ? callTauri("switch_php_version", { version }) : [],
+  listContainers: async (): Promise<DockerContainerInfo[]> =>
+    isTauriRuntime()
+      ? callTauri("docker_list_containers")
+      : [
+          { id: "c1a9f2", name: "tutu-postgres-16", image: "postgres:16-alpine", status: "Up 2 hours", state: "running", ports: "5432->5432" },
+          { id: "b8d102", name: "tutu-redis-7", image: "redis:7-alpine", status: "Exited (0) 3h ago", state: "exited", ports: "6379" },
+        ],
+  reclaimWsl: async (): Promise<{
+    success: boolean;
+    action: string;
+    message: string;
+    freed_hint: string;
+  }> =>
+    isTauriRuntime()
+      ? callTauri("reclaim_wsl_memory")
+      : { success: true, action: "wsl_shutdown", message: "Preview: wsl --shutdown dijalankan di Windows host.", freed_hint: "Estimasi hemat 2.4 GB RAM." },
+  getVscodeSync: async (): Promise<[VsCodeExtension[], VsCodeProfilePreset[]]> =>
+    isTauriRuntime()
+      ? callTauri("get_vscode_sync")
+      : [
+          [
+            { id: "bmewburn.vscode-intelephense-client", recommended_profiles: ["Tutu-Laravel"], heavy_lsp: true },
+            { id: "golang.go", recommended_profiles: ["Tutu-GoReact"], heavy_lsp: true },
+            { id: "dbaeumer.vscode-eslint", recommended_profiles: ["Tutu-Laravel", "Tutu-GoReact", "Tutu-Frontend"], heavy_lsp: true },
+            { id: "bradlc.vscode-tailwindcss", recommended_profiles: ["Tutu-Laravel", "Tutu-Frontend"], heavy_lsp: false },
+          ],
+          [
+            { id: "Tutu-Laravel", name: "Tutu-Laravel (PHP + Blade)", description: "Matikan gopls & rust-analyzer saat ngoding Laravel.", extensions: ["bmewburn.vscode-intelephense-client", "bradlc.vscode-tailwindcss"], estimated_ram_saved_mb: 650 },
+            { id: "Tutu-GoReact", name: "Tutu-GoReact (Go + React TS)", description: "Hanya nyalakan gopls + TypeScript tanpa Intelephense.", extensions: ["golang.go", "dbaeumer.vscode-eslint"], estimated_ram_saved_mb: 550 },
+          ],
+        ],
+};

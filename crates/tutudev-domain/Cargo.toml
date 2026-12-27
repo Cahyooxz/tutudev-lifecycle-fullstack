@@ -1,0 +1,9 @@
+[package]
+name = "tutudev-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure domain models and contracts for TutuDev"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

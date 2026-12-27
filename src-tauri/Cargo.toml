@@ -1,0 +1,16 @@
+[package]
+name = "tutudev-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TutuDev desktop shell powered by Tauri v2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tutudev-domain = { path = "../crates/tutudev-domain" }
+tutudev-core = { path = "../crates/tutudev-core" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
