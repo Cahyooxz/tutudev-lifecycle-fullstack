@@ -168,3 +168,18 @@ pub fn process_memory_mb(pid: u32) -> f64 {
         .map(|p| (p.memory() as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0)
         .unwrap_or(0.0)
 }
+
+pub fn kill_process_by_pid(pid: u32) -> Result<String, String> {
+    let mut sys = System::new();
+    let sys_pid = sysinfo::Pid::from_u32(pid);
+    sys.refresh_processes(ProcessesToUpdate::Some(&[sys_pid]), true);
+    let proc_entry = sys
+        .process(sys_pid)
+        .ok_or_else(|| format!("PID {pid} tidak ditemukan."))?;
+    let name = proc_entry.name().to_string_lossy().into_owned();
+    if proc_entry.kill() {
+        Ok(format!("Proses {name} (PID {pid}) berhasil dihentikan."))
+    } else {
+        Err(format!("Gagal menghentikan {name} (PID {pid})."))
+    }
+}

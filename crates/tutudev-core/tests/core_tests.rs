@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tutudev_core::config::{
     generate_mysql_ini_snippet, generate_postgres_conf_snippet, generate_wslconfig, AppConfig,
@@ -139,4 +140,72 @@ fn test_optimizer_generators_and_system_snapshot() {
     let snap = capture_snapshot(5);
     assert!(snap.total_ram_mb > 0.0);
     assert!(!snap.top_processes.is_empty());
+}
+
+#[test]
+fn test_laravel_model_erd_and_multisheet_xlsx_export() {
+    use tutudev_core::erd_exporter::{
+        build_erd_graph, export_erd_mermaid, export_erd_xlsx, parse_laravel_models,
+    };
+
+    let dir = temp_dir("tutudev_erd");
+    let models_dir = dir.join("app").join("Models");
+    fs::create_dir_all(&models_dir).unwrap();
+
+    fs::write(
+        models_dir.join("Order.php"),
+        r#"<?php
+namespace App\Models;
+class Order extends Model {
+    protected $table = 'orders';
+    public function user() {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+    public function items() {
+        return $this->hasMany(OrderItem::class, 'order_id');
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    let db_path = dir.join("shop.sqlite");
+    let db_str = db_path.to_str().unwrap();
+    execute_sqlite_query(
+        db_str,
+        "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);
+         CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, total REAL);",
+        50,
+    )
+    .unwrap();
+
+    let tables = list_sqlite_tables(db_str).unwrap();
+    let rels = parse_laravel_models(&dir);
+    assert_eq!(rels.len(), 2);
+    assert!(rels.iter().any(|r| r.from_table == "orders" && r.to_table == "users" && r.cardinality == "N:1"));
+    assert!(rels.iter().any(|r| r.from_table == "orders" && r.to_table == "order_items" && r.cardinality == "1:N"));
+
+    let graph = build_erd_graph(tables, rels);
+    let mermaid = export_erd_mermaid(&graph);
+    assert!(mermaid.contains("erDiagram"));
+    assert!(mermaid.contains("orders }o--|| users"));
+
+    let xlsx_path = dir.join("db_docs.xlsx");
+    let saved = export_erd_xlsx(&graph, &xlsx_path).unwrap();
+    assert!(Path::new(&saved).exists());
+    let bytes = fs::read(&xlsx_path).unwrap();
+    assert!(bytes.len() > 500);
+    assert_eq!(&bytes[0..2], b"PK"); // Valid ZIP/XLSX container
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_git_radar_on_current_repo() {
+    use tutudev_core::git_radar::inspect_git_status;
+
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let status = inspect_git_status(repo_root);
+    assert!(status.has_git);
+    assert!(!status.branch.is_empty());
 }

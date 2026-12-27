@@ -36,6 +36,12 @@ fn main() {
             commands::docker_container_action,
             commands::reclaim_wsl_memory,
             commands::get_optimizer_snippets,
+            commands::scan_erd_and_models,
+            commands::export_erd_to_xlsx,
+            commands::export_erd_to_mermaid,
+            commands::get_git_status,
+            commands::run_git_action,
+            commands::kill_process_pid,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TutuDev");

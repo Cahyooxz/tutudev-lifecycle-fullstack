@@ -1,6 +1,8 @@
 pub mod config;
 pub mod db_client;
 pub mod docker_ctl;
+pub mod erd_exporter;
+pub mod git_radar;
 pub mod monitor;
 pub mod php_switcher;
 pub mod runtime;

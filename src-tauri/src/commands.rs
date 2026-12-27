@@ -7,7 +7,11 @@ use tutudev_core::config::{
 };
 use tutudev_core::db_client::{execute_connection_query, export_result_csv, list_sqlite_tables};
 use tutudev_core::docker_ctl::{container_action, list_containers};
-use tutudev_core::monitor::{capture_snapshot, shutdown_wsl_memory};
+use tutudev_core::erd_exporter::{
+    build_erd_graph, export_erd_mermaid, export_erd_xlsx, parse_laravel_models,
+};
+use tutudev_core::git_radar::{git_quick_action, inspect_git_status};
+use tutudev_core::monitor::{capture_snapshot, kill_process_by_pid, shutdown_wsl_memory};
 use tutudev_core::php_switcher::{
     read_php_extensions, scan_php_installations, toggle_php_extension,
 };
@@ -17,8 +21,8 @@ use tutudev_core::vscode_sync::{
     default_profile_presets, list_installed_extensions, open_in_vscode_profile,
 };
 use tutudev_domain::{
-    DbConnectionConfig, DockerContainerInfo, LogLine, OptimizerSettings, PhpExtensionToggle,
-    PhpInstallation, ProjectItem, ProjectRunPlan, QueryResult, ReclaimResult,
+    DbConnectionConfig, DockerContainerInfo, ErdGraph, GitRepoStatus, LogLine, OptimizerSettings,
+    PhpExtensionToggle, PhpInstallation, ProjectItem, ProjectRunPlan, QueryResult, ReclaimResult,
     ServiceRuntimeStatus, SshCommandOutput, SshHost, SystemSnapshot, TableSummary,
     VsCodeExtension, VsCodeProfilePreset,
 };
@@ -228,4 +232,45 @@ pub fn get_optimizer_snippets(settings: OptimizerSettings) -> (String, String, S
         generate_mysql_ini_snippet(&settings),
         generate_postgres_conf_snippet(&settings),
     )
+}
+
+#[tauri::command]
+pub fn scan_erd_and_models(
+    sqlite_path: Option<String>,
+    laravel_project_dir: Option<String>,
+) -> Result<ErdGraph, String> {
+    let tables = match sqlite_path {
+        Some(p) if !p.trim().is_empty() => list_sqlite_tables(&p)?,
+        _ => Vec::new(),
+    };
+    let rels = match laravel_project_dir {
+        Some(dir) if !dir.trim().is_empty() => parse_laravel_models(Path::new(&dir)),
+        _ => Vec::new(),
+    };
+    Ok(build_erd_graph(tables, rels))
+}
+
+#[tauri::command]
+pub fn export_erd_to_xlsx(graph: ErdGraph, output_path: String) -> Result<String, String> {
+    export_erd_xlsx(&graph, Path::new(&output_path))
+}
+
+#[tauri::command]
+pub fn export_erd_to_mermaid(graph: ErdGraph) -> String {
+    export_erd_mermaid(&graph)
+}
+
+#[tauri::command]
+pub fn get_git_status(project_dir: String) -> GitRepoStatus {
+    inspect_git_status(Path::new(&project_dir))
+}
+
+#[tauri::command]
+pub fn run_git_action(project_dir: String, action: String) -> Result<String, String> {
+    git_quick_action(Path::new(&project_dir), &action)
+}
+
+#[tauri::command]
+pub fn kill_process_pid(pid: u32) -> Result<String, String> {
+    kill_process_by_pid(pid)
 }

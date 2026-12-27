@@ -45,3 +45,28 @@ pub struct QueryResult {
     pub truncated: bool,
     pub elapsed_ms: u128,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationSource {
+    DatabaseFk,
+    EloquentModel,
+    Migration,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ErdRelation {
+    pub from_table: String,
+    pub from_column: String,
+    pub to_table: String,
+    pub to_column: String,
+    pub cardinality: String,
+    pub source: RelationSource,
+    pub method_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ErdGraph {
+    pub tables: Vec<TableSummary>,
+    pub relations: Vec<ErdRelation>,
+}

@@ -122,6 +122,45 @@ export interface QueryResult {
   elapsed_ms: number;
 }
 
+export interface ColumnInfo {
+  cid: number;
+  name: string;
+  col_type: string;
+  notnull: boolean;
+  default_value?: string;
+  pk: boolean;
+}
+
+export interface TableSummary {
+  name: string;
+  row_count: number;
+  columns: ColumnInfo[];
+}
+
+export interface ErdRelation {
+  from_table: string;
+  from_column: string;
+  to_table: string;
+  to_column: string;
+  cardinality: string;
+  source: "database_fk" | "eloquent_model" | "migration";
+  method_name?: string;
+}
+
+export interface ErdGraph {
+  tables: TableSummary[];
+  relations: ErdRelation[];
+}
+
+export interface GitRepoStatus {
+  has_git: boolean;
+  branch: string;
+  dirty_count: number;
+  ahead: number;
+  behind: number;
+  summary: string;
+}
+
 export interface DockerContainerInfo {
   id: string;
   name: string;
@@ -320,4 +359,58 @@ export const tutudevApi = {
             { id: "Tutu-GoReact", name: "Tutu-GoReact (Go + React TS)", description: "Hanya nyalakan gopls + TypeScript tanpa Intelephense.", extensions: ["golang.go", "dbaeumer.vscode-eslint"], estimated_ram_saved_mb: 550 },
           ],
         ],
+  scanErdAndModels: async (sqlitePath?: string, laravelProjectDir?: string): Promise<ErdGraph> =>
+    isTauriRuntime()
+      ? callTauri("scan_erd_and_models", { sqlitePath, laravelProjectDir })
+      : {
+          tables: [
+            {
+              name: "users",
+              row_count: 142,
+              columns: [
+                { cid: 0, name: "id", col_type: "BIGINT", notnull: true, pk: true },
+                { cid: 1, name: "name", col_type: "VARCHAR(255)", notnull: true, pk: false },
+                { cid: 2, name: "email", col_type: "VARCHAR(255)", notnull: true, pk: false },
+              ],
+            },
+            {
+              name: "orders",
+              row_count: 890,
+              columns: [
+                { cid: 0, name: "id", col_type: "BIGINT", notnull: true, pk: true },
+                { cid: 1, name: "user_id", col_type: "BIGINT", notnull: true, pk: false },
+                { cid: 2, name: "total", col_type: "DECIMAL(12,2)", notnull: true, pk: false },
+              ],
+            },
+            {
+              name: "order_items",
+              row_count: 2340,
+              columns: [
+                { cid: 0, name: "id", col_type: "BIGINT", notnull: true, pk: true },
+                { cid: 1, name: "order_id", col_type: "BIGINT", notnull: true, pk: false },
+                { cid: 2, name: "qty", col_type: "INTEGER", notnull: true, pk: false },
+              ],
+            },
+          ],
+          relations: [
+            { from_table: "orders", from_column: "user_id", to_table: "users", to_column: "id", cardinality: "N:1", source: "eloquent_model", method_name: "user" },
+            { from_table: "orders", from_column: "order_id", to_table: "order_items", to_column: "id", cardinality: "1:N", source: "eloquent_model", method_name: "items" },
+          ],
+        },
+  exportErdXlsx: async (graph: ErdGraph, outputPath: string): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("export_erd_to_xlsx", { graph, outputPath })
+      : `Preview: ${graph.tables.length} sheet tabel + Overview & Relations siap di-export ke ${outputPath}`,
+  getGitStatus: async (projectDir: string): Promise<GitRepoStatus> =>
+    isTauriRuntime()
+      ? callTauri("get_git_status", { projectDir })
+      : { has_git: true, branch: "main", dirty_count: 2, ahead: 1, behind: 0, summary: "main · 2 uncommitted" },
+  runGitAction: async (projectDir: string, action: "pull" | "stash" | "fetch"): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("run_git_action", { projectDir, action })
+      : `Preview: git ${action} dijalankan di ${projectDir}`,
+  killProcessPid: async (pid: number): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("kill_process_pid", { pid })
+      : `Preview: Proses PID ${pid} dihentikan.`,
 };

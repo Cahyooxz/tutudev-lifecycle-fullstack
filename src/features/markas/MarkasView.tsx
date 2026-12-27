@@ -122,6 +122,7 @@ export const MarkasView: React.FC<Props> = ({
                 <th>PID</th>
                 <th>CPU</th>
                 <th>RAM</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -135,6 +136,18 @@ export const MarkasView: React.FC<Props> = ({
                     {proc.memory_mb >= 1024
                       ? `${(proc.memory_mb / 1024).toFixed(2)} GB`
                       : `${proc.memory_mb.toFixed(0)} MB`}
+                  </td>
+                  <td>
+                    <button
+                      className="pixel-btn danger"
+                      style={{ padding: "3px 8px", fontSize: 11.5 }}
+                      onClick={async () => {
+                        const { tutudevApi } = await import("../../shared/api/tutudevApi");
+                        await tutudevApi.killProcessPid(proc.pid);
+                      }}
+                    >
+                      Kill
+                    </button>
                   </td>
                 </tr>
               ))}

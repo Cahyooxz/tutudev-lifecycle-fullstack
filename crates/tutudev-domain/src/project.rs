@@ -32,3 +32,13 @@ pub struct ProjectRunPlan {
     pub errors: Vec<String>,
     pub active_php: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitRepoStatus {
+    pub has_git: bool,
+    pub branch: String,
+    pub dirty_count: usize,
+    pub ahead: u32,
+    pub behind: u32,
+    pub summary: String,
+}

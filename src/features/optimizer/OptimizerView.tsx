@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Code2, Copy, FileSpreadsheet } from "lucide-react";
+import { Code2, Copy, FileSpreadsheet, KeyRound, Wrench } from "lucide-react";
 import {
   OptimizerSettings,
   VsCodeExtension,
@@ -21,6 +21,10 @@ export const OptimizerView: React.FC<Props> = ({ settings, extensions, presets }
     "item,qty,ram_saved\nDocker Desktop Off,1,2800 MB\nVS Code Profiles,1,650 MB\nMySQL Buffer Tuning,1,320 MB",
   );
 
+  // Offline DevTools state
+  const [devInput, setDevInput] = useState('{"sub":"42","name":"Tutu Oren","role":"fullstack"}');
+  const [devOutput, setDevOutput] = useState("");
+
   const wslSnippet = `[wsl2]\nmemory=${wslMem}GB\nprocessors=${settings.wsl_processors}\nswap=${settings.wsl_swap_gb}GB\n\n[experimental]\nautoMemoryReclaim=gradual\nsparseVhd=true`;
   const dbSnippet = `# my.ini (Laragon MySQL)\ninnodb_buffer_pool_size = ${mysqlPool}M\nperformance_schema = OFF\n\n# postgresql.conf\nshared_buffers = ${pgShared}MB\nmax_connections = 25`;
 
@@ -28,6 +32,44 @@ export const OptimizerView: React.FC<Props> = ({ settings, extensions, presets }
     navigator.clipboard?.writeText(text);
     setCopied(`Snippet ${label} disalin ke clipboard!`);
     setTimeout(() => setCopied(""), 2500);
+  };
+
+  const formatJson = () => {
+    try {
+      setDevOutput(JSON.stringify(JSON.parse(devInput), null, 2));
+    } catch (e) {
+      setDevOutput(`JSON Error: ${String(e)}`);
+    }
+  };
+
+  const decodeJwt = () => {
+    try {
+      const parts = devInput.trim().split(".");
+      if (parts.length < 2) throw new Error("Bukan format JWT (header.payload.sig)");
+      const decodePart = (p: string) =>
+        JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/")));
+      setDevOutput(
+        JSON.stringify({ header: decodePart(parts[0]), payload: decodePart(parts[1]) }, null, 2),
+      );
+    } catch (e) {
+      setDevOutput(`JWT Error: ${String(e)}`);
+    }
+  };
+
+  const encodeBase64 = () => {
+    try {
+      setDevOutput(btoa(unescape(encodeURIComponent(devInput))));
+    } catch (e) {
+      setDevOutput(`Base64 Error: ${String(e)}`);
+    }
+  };
+
+  const genUuid = () => {
+    const uuid =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-tutu-4xxx-yxxx`;
+    setDevOutput(uuid);
   };
 
   const csvRows = quickCsv
@@ -43,7 +85,39 @@ export const OptimizerView: React.FC<Props> = ({ settings, extensions, presets }
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div>
             <div className="font-pixel" style={{ fontSize: 14, color: "var(--accent)", display: "flex", alignItems: "center", gap: 7 }}>
-              <Code2 size={16} /> VS CODE EXTENSION &amp; PROFILE SYNC
+              <Wrench size={16} /> DEVTOOLS OFFLINE (TANPA BUKA TAB BROWSER)
+            </div>
+            <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+              Format JSON, decode JWT Laravel/Go, Base64, &amp; generate UUID langsung di TutuDev.
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button className="pixel-btn primary" onClick={formatJson}>Format JSON</button>
+            <button className="pixel-btn" onClick={decodeJwt}><KeyRound size={13} /> Decode JWT</button>
+            <button className="pixel-btn" onClick={encodeBase64}>Base64</button>
+            <button className="pixel-btn" onClick={genUuid}>UUID v4</button>
+          </div>
+        </div>
+        <div className="grid-2">
+          <textarea
+            className="pixel-input font-mono"
+            rows={5}
+            value={devInput}
+            onChange={(e) => setDevInput(e.target.value)}
+            placeholder="Paste JSON, JWT token, atau teks..."
+          />
+          <pre className="terminal-box" style={{ margin: 0, minHeight: 110 }}>
+            {devOutput || "Hasil DevTools tampil di sini..."}
+          </pre>
+        </div>
+      </div>
+
+      <div className="pixel-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <div>
+            <div className="font-pixel" style={{ fontSize: 14, color: "var(--accent)" }}>
+              <Code2 size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
+              VS CODE EXTENSION &amp; PROFILE SYNC
             </div>
             <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
               Ekstensi VS Code kamu ({extensions.length} terdeteksi) tetap dipakai, tapi dipisah per stack agar hemat RAM.
