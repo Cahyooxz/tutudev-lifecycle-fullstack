@@ -157,7 +157,24 @@ pub fn execute_connection_query(
         }
         DbDriver::Postgres => {
             let started = Instant::now();
-            let out = Command::new("psql")
+            let bin = find_db_cli("psql", &["C:\\laragon\\bin\\postgresql", "C:\\laragon\\bin\\pgsql"]);
+            let mut cmd = Command::new(&bin);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000);
+            }
+            if let Some(pwd) = &conn_cfg.password {
+                if !pwd.is_empty() {
+                    cmd.env("PGPASSWORD", pwd);
+                }
+            }
+            let target_db = if conn_cfg.database.trim().is_empty() {
+                "postgres"
+            } else {
+                conn_cfg.database.trim()
+            };
+            let out = cmd
                 .arg("-h")
                 .arg(&conn_cfg.host)
                 .arg("-p")
@@ -165,12 +182,12 @@ pub fn execute_connection_query(
                 .arg("-U")
                 .arg(&conn_cfg.username)
                 .arg("-d")
-                .arg(&conn_cfg.database)
+                .arg(target_db)
                 .arg("--csv")
                 .arg("-c")
                 .arg(sql)
                 .output()
-                .map_err(|e| format!("Gagal menjalankan `psql`: {e}"))?;
+                .map_err(|e| format!("Gagal menjalankan `{bin}`: {e}"))?;
 
             if !out.status.success() {
                 return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
@@ -179,19 +196,33 @@ pub fn execute_connection_query(
         }
         DbDriver::Mysql => {
             let started = Instant::now();
-            let out = Command::new("mysql")
-                .arg("-h")
+            let bin = find_db_cli("mysql", &["C:\\laragon\\bin\\mysql"]);
+            let mut cmd = Command::new(&bin);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000);
+            }
+            if let Some(pwd) = &conn_cfg.password {
+                if !pwd.is_empty() {
+                    cmd.env("MYSQL_PWD", pwd);
+                }
+            }
+            cmd.arg("-h")
                 .arg(&conn_cfg.host)
                 .arg("-P")
                 .arg(conn_cfg.port.to_string())
                 .arg("-u")
-                .arg(&conn_cfg.username)
-                .arg(&conn_cfg.database)
+                .arg(&conn_cfg.username);
+            if !conn_cfg.database.trim().is_empty() {
+                cmd.arg(conn_cfg.database.trim());
+            }
+            let out = cmd
                 .arg("--batch")
                 .arg("-e")
                 .arg(sql)
                 .output()
-                .map_err(|e| format!("Gagal menjalankan `mysql`: {e}"))?;
+                .map_err(|e| format!("Gagal menjalankan `{bin}`: {e}"))?;
 
             if !out.status.success() {
                 return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
@@ -199,6 +230,26 @@ pub fn execute_connection_query(
             parse_tsv_output(&out.stdout, max_rows, started.elapsed().as_millis())
         }
     }
+}
+
+fn find_db_cli(name: &str, laragon_roots: &[&str]) -> String {
+    let exe_name = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    };
+    for root in laragon_roots {
+        let root_path = Path::new(root);
+        if let Ok(entries) = std::fs::read_dir(root_path) {
+            for entry in entries.flatten() {
+                let candidate = entry.path().join("bin").join(&exe_name);
+                if candidate.is_file() {
+                    return candidate.to_string_lossy().into_owned();
+                }
+            }
+        }
+    }
+    name.to_string()
 }
 
 fn parse_csv_output(bytes: &[u8], max_rows: usize, elapsed_ms: u128) -> Result<QueryResult, String> {
@@ -265,4 +316,143 @@ pub fn export_result_csv(result: &QueryResult) -> Result<String, String> {
         .into_inner()
         .map_err(|e| format!("CSV flush error: {e}"))?;
     String::from_utf8(bytes).map_err(|e| format!("CSV UTF-8 error: {e}"))
+}
+
+pub fn list_databases(conn_cfg: &DbConnectionConfig) -> Result<Vec<String>, String> {
+    match conn_cfg.driver {
+        DbDriver::Sqlite => Ok(vec![conn_cfg.database.clone()]),
+        DbDriver::Mysql => {
+            let mut tmp = conn_cfg.clone();
+            tmp.database = String::new();
+            let res = execute_connection_query(&tmp, "SHOW DATABASES;", 500)?;
+            Ok(res
+                .rows
+                .into_iter()
+                .filter_map(|r| r.into_iter().next())
+                .collect())
+        }
+        DbDriver::Postgres => {
+            let mut tmp = conn_cfg.clone();
+            if tmp.database.trim().is_empty() {
+                tmp.database = "postgres".into();
+            }
+            let res = execute_connection_query(
+                &tmp,
+                "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname;",
+                500,
+            )?;
+            Ok(res
+                .rows
+                .into_iter()
+                .filter_map(|r| r.into_iter().next())
+                .collect())
+        }
+    }
+}
+
+pub fn list_tables(conn_cfg: &DbConnectionConfig, database: &str) -> Result<Vec<String>, String> {
+    let mut tmp = conn_cfg.clone();
+    if !database.trim().is_empty() {
+        tmp.database = database.to_string();
+    }
+    match tmp.driver {
+        DbDriver::Sqlite => {
+            let path = tmp
+                .file_path
+                .as_deref()
+                .ok_or_else(|| "Path file SQLite belum diisi.".to_string())?;
+            let tables = list_sqlite_tables(path)?;
+            Ok(tables.into_iter().map(|t| t.name).collect())
+        }
+        DbDriver::Mysql => {
+            let res = execute_connection_query(&tmp, "SHOW TABLES;", 1000)?;
+            Ok(res
+                .rows
+                .into_iter()
+                .filter_map(|r| r.into_iter().next())
+                .collect())
+        }
+        DbDriver::Postgres => {
+            let res = execute_connection_query(
+                &tmp,
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;",
+                1000,
+            )?;
+            Ok(res
+                .rows
+                .into_iter()
+                .filter_map(|r| r.into_iter().next())
+                .collect())
+        }
+    }
+}
+
+pub fn parse_env_db_connection(project_dir: &Path) -> Result<DbConnectionConfig, String> {
+    let env_path = project_dir.join(".env");
+    let raw = std::fs::read_to_string(&env_path)
+        .map_err(|e| format!("File .env tidak ditemukan di {}: {e}", project_dir.display()))?;
+
+    let mut map = std::collections::HashMap::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = trimmed.split_once('=') {
+            let val = v.trim().trim_matches('"').trim_matches('\'').to_string();
+            map.insert(k.trim().to_string(), val);
+        }
+    }
+
+    let conn_type = map.get("DB_CONNECTION").map(|s| s.as_str()).unwrap_or("mysql");
+    let driver = match conn_type {
+        "pgsql" | "postgres" | "postgresql" => DbDriver::Postgres,
+        "sqlite" => DbDriver::Sqlite,
+        _ => DbDriver::Mysql,
+    };
+
+    let proj_name = project_dir
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "project".into());
+
+    let default_port: u16 = match driver {
+        DbDriver::Postgres => 5432,
+        DbDriver::Mysql => 3306,
+        DbDriver::Sqlite => 0,
+    };
+
+    let host = map
+        .get("DB_HOST")
+        .cloned()
+        .unwrap_or_else(|| "127.0.0.1".into());
+    let port = map
+        .get("DB_PORT")
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or(default_port);
+    let database = map
+        .get("DB_DATABASE")
+        .cloned()
+        .unwrap_or_else(|| proj_name.clone());
+    let username = map
+        .get("DB_USERNAME")
+        .cloned()
+        .unwrap_or_else(|| if driver == DbDriver::Postgres { "postgres".into() } else { "root".into() });
+    let password = map.get("DB_PASSWORD").filter(|s| !s.is_empty()).cloned();
+
+    Ok(DbConnectionConfig {
+        id: format!("env-{proj_name}"),
+        name: format!("{proj_name} (.env)"),
+        driver: driver.clone(),
+        host: if driver == DbDriver::Sqlite { String::new() } else { host },
+        port,
+        database: database.clone(),
+        username: if driver == DbDriver::Sqlite { String::new() } else { username },
+        password,
+        file_path: if driver == DbDriver::Sqlite {
+            Some(project_dir.join("database").join(database).to_string_lossy().into_owned())
+        } else {
+            None
+        },
+    })
 }

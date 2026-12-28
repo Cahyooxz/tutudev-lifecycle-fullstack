@@ -328,7 +328,22 @@ impl ServiceManager {
 
     pub fn statuses(&mut self, defs: &[ServiceDefinition]) -> Vec<ServiceRuntimeStatus> {
         self.reap_finished();
-        defs.iter().map(|d| self.status_for(&d.id)).collect()
+        defs.iter()
+            .map(|d| {
+                let mut st = self.status_for(&d.id);
+                if !st.running {
+                    if let Some(port) = d.port {
+                        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+                        if std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(35))
+                            .is_ok()
+                        {
+                            st.running = true;
+                        }
+                    }
+                }
+                st
+            })
+            .collect()
     }
 
     pub fn get_logs(&self, id: &str) -> Vec<LogLine> {

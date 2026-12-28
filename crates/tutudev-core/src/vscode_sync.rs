@@ -41,7 +41,21 @@ fn suggest_profiles(ext_id: &str) -> Vec<String> {
 }
 
 pub fn list_installed_extensions() -> Vec<VsCodeExtension> {
-    let output = Command::new("code").arg("--list-extensions").output();
+    let mut cmd = if cfg!(windows) {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "code", "--list-extensions"]);
+        c
+    } else {
+        let mut c = Command::new("code");
+        c.arg("--list-extensions");
+        c
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let output = cmd.output();
     let Ok(out) = output else {
         return Vec::new();
     };
@@ -104,7 +118,18 @@ pub fn default_profile_presets(installed: &[VsCodeExtension]) -> Vec<VsCodeProfi
 }
 
 pub fn open_in_vscode_profile(project_path: &str, profile_name: &str) -> Result<String, String> {
-    let mut cmd = Command::new("code");
+    let mut cmd = if cfg!(windows) {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "code"]);
+        c
+    } else {
+        Command::new("code")
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
     if !profile_name.trim().is_empty() {
         cmd.arg("--profile").arg(profile_name);
     }

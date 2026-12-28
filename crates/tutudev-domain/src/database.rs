@@ -17,6 +17,8 @@ pub struct DbConnectionConfig {
     pub port: u16,
     pub database: String,
     pub username: String,
+    #[serde(default)]
+    pub password: Option<String>,
     pub file_path: Option<String>,
 }
 

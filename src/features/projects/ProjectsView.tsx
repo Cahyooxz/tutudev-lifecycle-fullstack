@@ -24,11 +24,29 @@ export const ProjectsView: React.FC<Props> = ({
   const [gitMsg, setGitMsg] = useState("");
 
   useEffect(() => {
-    projects.forEach((p) => {
-      tutudevApi.getGitStatus(p.path).then((st) => {
-        setGitMap((prev) => ({ ...prev, [p.id]: st }));
-      });
-    });
+    let cancelled = false;
+    const loadGitBatch = async () => {
+      const queue = [...projects];
+      const worker = async () => {
+        while (queue.length > 0 && !cancelled) {
+          const proj = queue.shift();
+          if (!proj) break;
+          try {
+            const st = await tutudevApi.getGitStatus(proj.path);
+            if (!cancelled) {
+              setGitMap((prev) => ({ ...prev, [proj.id]: st }));
+            }
+          } catch {
+            // ignore individual git status errors
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+    };
+    loadGitBatch();
+    return () => {
+      cancelled = true;
+    };
   }, [projects]);
 
   const handleGitAction = async (proj: ProjectItem, action: "pull" | "stash") => {
@@ -139,7 +157,7 @@ export const ProjectsView: React.FC<Props> = ({
                   style={{ flex: 1 }}
                   onClick={() => onOpenVscode(proj.path, proj.vscode_profile)}
                 >
-                  <Code2 size={14} /> Open VS Code Lite
+                  <Code2 size={14} /> Open TutuCode
                 </button>
               </div>
             </div>

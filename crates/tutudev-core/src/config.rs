@@ -189,6 +189,7 @@ impl Default for AppConfig {
                 port: 5432,
                 database: "app_dev".into(),
                 username: "postgres".into(),
+                password: None,
                 file_path: None,
             },
             DbConnectionConfig {
@@ -199,6 +200,7 @@ impl Default for AppConfig {
                 port: 3306,
                 database: "laravel".into(),
                 username: "root".into(),
+                password: None,
                 file_path: None,
             },
         ];

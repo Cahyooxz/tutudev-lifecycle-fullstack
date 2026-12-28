@@ -84,6 +84,11 @@ pub fn parse_ssh_config(path: &Path) -> Vec<SshHost> {
 pub fn run_ssh_command(host: &SshHost, remote_cmd: &str) -> Result<SshCommandOutput, String> {
     let started = Instant::now();
     let mut cmd = Command::new("ssh");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
     cmd.arg("-o")
         .arg("BatchMode=yes")
         .arg("-o")

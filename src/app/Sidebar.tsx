@@ -1,9 +1,11 @@
 import React from "react";
 import {
   Cat,
+  Code2,
   Container,
   Database,
   FolderKanban,
+  Globe,
   PanelLeftClose,
   PanelLeftOpen,
   ServerCog,
@@ -15,8 +17,10 @@ import { ThemeId } from "../shared/api/tutudevApi";
 export type MenuKey =
   | "markas"
   | "projects"
+  | "ide"
   | "services"
   | "catdb"
+  | "catapi"
   | "ssh"
   | "docker"
   | "optimizer";
@@ -33,8 +37,10 @@ interface SidebarProps {
 const MENUS: { key: MenuKey; label: string; icon: React.ReactNode }[] = [
   { key: "markas", label: "Markas Tutu", icon: <Cat size={18} /> },
   { key: "projects", label: "Projects", icon: <FolderKanban size={18} /> },
+  { key: "ide", label: "TutuCode", icon: <Code2 size={18} /> },
   { key: "services", label: "Services & PHP", icon: <ServerCog size={18} /> },
   { key: "catdb", label: "CatDB", icon: <Database size={18} /> },
+  { key: "catapi", label: "CatAPI (HTTP)", icon: <Globe size={18} /> },
   { key: "ssh", label: "SSH Vault", icon: <TerminalSquare size={18} /> },
   { key: "docker", label: "Docker & WSL2", icon: <Container size={18} /> },
   { key: "optimizer", label: "VS Code & Opt", icon: <Sliders size={18} /> },

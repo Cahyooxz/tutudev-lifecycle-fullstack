@@ -111,7 +111,78 @@ export interface DbConnectionConfig {
   port: number;
   database: string;
   username: string;
+  password?: string;
   file_path?: string;
+}
+
+export interface SshCommandOutput {
+  host_id: string;
+  command: string;
+  stdout: string;
+  stderr: string;
+  exit_code: number;
+  elapsed_ms: number;
+}
+
+export interface IdeFileEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size_bytes: number;
+}
+
+export interface DockerEngineStatus {
+  running: boolean;
+  backend: string;
+  version: string;
+}
+
+export interface ComposeProjectInfo {
+  name: string;
+  path: string;
+  compose_file: string;
+}
+
+export interface IdeSearchMatch {
+  path: string;
+  name: string;
+  line_number: number;
+  line_text: string;
+}
+
+export interface IdeCommandOutput {
+  stdout: string;
+  stderr: string;
+  exit_code: number;
+}
+
+export interface GitChangeItem {
+  path: string;
+  status: string;
+  staged: boolean;
+}
+
+export interface GitCommitItem {
+  hash: string;
+  author: string;
+  time_ago: string;
+  refs: string;
+  message: string;
+}
+
+export interface HttpResponseData {
+  status: number;
+  headers: string;
+  body: string;
+  elapsed_ms: number;
+  size_bytes: number;
+}
+
+export interface GitBlameInfo {
+  author: string;
+  time_ago: string;
+  summary: string;
+  hash: string;
 }
 
 export interface QueryResult {
@@ -335,6 +406,128 @@ export const tutudevApi = {
           { id: "c1a9f2", name: "tutu-postgres-16", image: "postgres:16-alpine", status: "Up 2 hours", state: "running", ports: "5432->5432" },
           { id: "b8d102", name: "tutu-redis-7", image: "redis:7-alpine", status: "Exited (0) 3h ago", state: "exited", ports: "6379" },
         ],
+  dockerAction: async (containerId: string, action: "start" | "stop" | "restart"): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_container_action", { containerId, action })
+      : `Preview: docker ${action} ${containerId}`,
+  dockerStartEngine: async (): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_start_engine")
+      : "Preview: Docker Engine dimulai.",
+  dockerStopEngine: async (): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_stop_engine")
+      : "Preview: Docker Engine dihentikan.",
+  dockerEngineStatus: async (): Promise<DockerEngineStatus> =>
+    isTauriRuntime()
+      ? callTauri("docker_engine_status")
+      : { running: false, backend: "Offline", version: "" },
+  dbListDatabases: async (connection: DbConnectionConfig): Promise<string[]> =>
+    isTauriRuntime()
+      ? callTauri("db_list_databases", { connection })
+      : [connection.database],
+  dbListTables: async (connection: DbConnectionConfig, database: string): Promise<string[]> =>
+    isTauriRuntime()
+      ? callTauri("db_list_tables", { connection, database })
+      : ["users", "projects"],
+  dbImportFromEnv: async (projectDir: string): Promise<DbConnectionConfig> =>
+    isTauriRuntime()
+      ? callTauri("db_import_from_env", { projectDir })
+      : { id: "env-demo", name: "Demo (.env)", driver: "mysql", host: "127.0.0.1", port: 3306, database: "laravel", username: "root" },
+  ideRefreshIndex: async (rootDir: string): Promise<number> =>
+    isTauriRuntime() ? callTauri("ide_refresh_index", { rootDir }) : 0,
+  dbRunQuery: async (
+    connection: DbConnectionConfig,
+    sql: string,
+    maxRows = 200,
+  ): Promise<QueryResult> =>
+    isTauriRuntime()
+      ? callTauri("db_run_query", { connection, sql, maxRows })
+      : { columns: ["preview"], rows: [["Mode browser preview (jalankan via Tauri untuk koneksi DB real)"]], affected_rows: 0, truncated: false, elapsed_ms: 1 },
+  ideListDir: async (dirPath: string): Promise<IdeFileEntry[]> =>
+    isTauriRuntime() ? callTauri("ide_list_dir", { dirPath }) : [],
+  ideReadFile: async (filePath: string): Promise<string> =>
+    isTauriRuntime() ? callTauri("ide_read_file", { filePath }) : "",
+  ideWriteFile: async (filePath: string, content: string): Promise<void> => {
+    if (isTauriRuntime()) {
+      await callTauri("ide_write_file", { filePath, content });
+    }
+  },
+  ideSearchFiles: async (rootDir: string, query: string): Promise<IdeFileEntry[]> =>
+    isTauriRuntime() ? callTauri("ide_search_files", { rootDir, query }) : [],
+  dockerListComposeProjects: async (): Promise<ComposeProjectInfo[]> =>
+    isTauriRuntime() ? callTauri("docker_list_compose_projects") : [],
+  dockerComposeAction: async (
+    projectDir: string,
+    action: "up" | "down" | "restart",
+  ): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_compose_action", { projectDir, action })
+      : `Preview: docker compose ${action}`,
+  dockerContainerLogs: async (containerId: string, tail = 120): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_container_logs", { containerId, tail })
+      : `Preview logs for ${containerId}`,
+  dockerComposeLogs: async (projectDir: string, tail = 120): Promise<string> =>
+    isTauriRuntime()
+      ? callTauri("docker_compose_logs", { projectDir, tail })
+      : `Preview compose logs for ${projectDir}`,
+  ideGrepFiles: async (rootDir: string, query: string): Promise<IdeSearchMatch[]> =>
+    isTauriRuntime() ? callTauri("ide_grep_files", { rootDir, query }) : [],
+  ideRunTerminal: async (cwd: string, command: string): Promise<IdeCommandOutput> =>
+    isTauriRuntime()
+      ? callTauri("ide_run_terminal", { cwd, command })
+      : { stdout: `[preview] ${command}`, stderr: "", exit_code: 0 },
+  ideGitChanges: async (projectDir: string): Promise<GitChangeItem[]> =>
+    isTauriRuntime() ? callTauri("ide_git_changes", { projectDir }) : [],
+  ideGitDiff: async (projectDir: string, relPath: string): Promise<string> =>
+    isTauriRuntime() ? callTauri("ide_git_diff", { projectDir, relPath }) : "",
+  ideGitStage: async (projectDir: string, relPath: string): Promise<void> => {
+    if (isTauriRuntime()) await callTauri("ide_git_stage", { projectDir, relPath });
+  },
+  ideGitUnstage: async (projectDir: string, relPath: string): Promise<void> => {
+    if (isTauriRuntime()) await callTauri("ide_git_unstage", { projectDir, relPath });
+  },
+  ideGitDiscard: async (projectDir: string, relPath: string): Promise<void> => {
+    if (isTauriRuntime()) await callTauri("ide_git_discard", { projectDir, relPath });
+  },
+  ideGitCommit: async (projectDir: string, message: string): Promise<string> =>
+    isTauriRuntime() ? callTauri("ide_git_commit", { projectDir, message }) : "Preview commit",
+  ideGitCommits: async (projectDir: string, limit = 100): Promise<GitCommitItem[]> =>
+    isTauriRuntime() ? callTauri("ide_git_commits", { projectDir, limit }) : [],
+  ideGitCommitDetail: async (projectDir: string, hash: string): Promise<string> =>
+    isTauriRuntime() ? callTauri("ide_git_commit_detail", { projectDir, hash }) : "",
+  ideRunCliAgent: async (provider: string, cwd: string, prompt: string): Promise<string> =>
+    isTauriRuntime() ? callTauri("ide_run_cli_agent", { provider, cwd, prompt }) : "Preview CLI agent",
+  httpSendRequest: async (
+    method: string,
+    url: string,
+    headers: Record<string, string>,
+    body?: string,
+  ): Promise<HttpResponseData> =>
+    isTauriRuntime()
+      ? callTauri("http_send_request", { method, url, headers, body })
+      : { status: 200, headers: "HTTP/1.1 200 OK", body: "{\"ok\":true}", elapsed_ms: 12, size_bytes: 11 },
+  mcpCallTool: async <T = unknown>(
+    serverName: string,
+    toolName: string,
+    args: Record<string, unknown> = {},
+  ): Promise<T> =>
+    isTauriRuntime()
+      ? callTauri("mcp_call_tool", { serverName, toolName, arguments: args })
+      : ({} as T),
+  ideGitBlameLine: async (
+    projectDir: string,
+    filePath: string,
+    line: number,
+  ): Promise<GitBlameInfo | null> =>
+    isTauriRuntime() ? callTauri("ide_git_blame_line", { projectDir, filePath, line }) : null,
+  importSshConfigHosts: async (): Promise<SshHost[]> =>
+    isTauriRuntime() ? callTauri("import_ssh_config_hosts") : [],
+  executeSsh: async (host: SshHost, command: string): Promise<SshCommandOutput> =>
+    isTauriRuntime()
+      ? callTauri("execute_ssh", { host, command })
+      : { host_id: host.id, command, stdout: `[preview] ${command}`, stderr: "", exit_code: 0, elapsed_ms: 1 },
   reclaimWsl: async (): Promise<{
     success: boolean;
     action: string;
