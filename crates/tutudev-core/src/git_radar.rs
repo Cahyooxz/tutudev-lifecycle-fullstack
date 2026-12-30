@@ -103,9 +103,8 @@ pub fn git_quick_action(project_dir: &Path, action: &str) -> Result<String, Stri
         _ => return Err(format!("Aksi git tidak didukung: {action}")),
     };
 
-    let out = Command::new("git")
+    let out = git_cmd(project_dir)
         .args(args)
-        .current_dir(project_dir)
         .output()
         .map_err(|e| format!("Gagal menjalankan git {action}: {e}"))?;
 

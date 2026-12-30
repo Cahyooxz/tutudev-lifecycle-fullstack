@@ -49,8 +49,13 @@ fn categorize_process(name: &str) -> &'static str {
 }
 
 pub fn is_wsl_available() -> bool {
-    Command::new("wsl")
-        .arg("--status")
+    let mut cmd = Command::new("wsl");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.arg("--status")
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false)
@@ -135,7 +140,13 @@ pub fn shutdown_wsl_memory() -> ReclaimResult {
         };
     }
 
-    match Command::new("wsl").arg("--shutdown").output() {
+    let mut cmd = Command::new("wsl");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    match cmd.arg("--shutdown").output() {
         Ok(out) if out.status.success() => ReclaimResult {
             success: true,
             action: "wsl_shutdown".into(),
